@@ -1,0 +1,105 @@
+@import "tailwindcss";
+
+:root {
+  --background: #fbf5eb;
+  --surface: #fffdf8;
+  --surface-warm: #fff8ec;
+  --foreground: #1e2420;
+  --muted: #524a44;
+  --cranberry: #a31c24;
+  --cranberry-dark: #84141b;
+  --pine: #195338;
+  --gold: #9a6b16;
+  --border-warm: #e4d4be;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-jakarta), system-ui, -apple-system, sans-serif;
+  --font-serif: var(--font-lora), Georgia, serif;
+}
+
+html {
+  color-scheme: light;
+}
+
+body {
+  background-color: var(--background);
+  background-image:
+    radial-gradient(circle at 12% 8%, rgb(163 28 36 / 0.06), transparent 34%),
+    radial-gradient(circle at 88% 12%, rgb(25 83 56 / 0.07), transparent 36%),
+    radial-gradient(circle at 50% 100%, rgb(154 107 22 / 0.07), transparent 45%);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+}
+
+.postal-trim {
+  background: repeating-linear-gradient(
+    -45deg,
+    #a31c24 0 12px,
+    #fffdf8 12px 20px,
+    #195338 20px 32px,
+    #fffdf8 32px 40px
+  );
+}
+
+.postcard-paper {
+  background-color: #fffaf0;
+  background-image: linear-gradient(to bottom, rgb(228 212 190 / 0.14) 1px, transparent 1px);
+  background-size: 100% 2rem;
+}
+
+/* Indicador visible para pestaña seleccionada independiente del color (WCAG 1.4.1) */
+[role="tab"] {
+  position: relative;
+}
+
+[role="tab"][aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0.5rem;
+  inset-block-end: 0;
+  border-block-end: 3px solid currentColor;
+  border-radius: 9999px;
+}
+
+/* Foco de teclado de alto contraste */
+:where(a, button, input, textarea):focus-visible {
+  outline: 3px solid #9a6b16;
+  outline-offset: 2px;
+}
+
+/* Barra de progreso festiva durante el envío */
+.elf-progress {
+  appearance: none;
+  width: 100%;
+  height: 0.625rem;
+  border: 1px solid #d9c5a7;
+  border-radius: 9999px;
+  overflow: hidden;
+  background-color: #f3e7d4;
+}
+
+.elf-progress::-webkit-progress-bar {
+  background-color: #f3e7d4;
+  border-radius: 9999px;
+}
+
+.elf-progress::-webkit-progress-value {
+  background-color: #a31c24;
+  border-radius: 9999px;
+}
+
+.elf-progress::-moz-progress-bar {
+  background-color: #a31c24;
+  border-radius: 9999px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-bounce,
+  .animate-pulse,
+  .animate-spin {
+    animation: none !important;
+  }
+}
