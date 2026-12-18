@@ -1,5 +1,19 @@
+import type { GoogleGenAI } from "@google/genai";
+
 export const MAX_CARTA_LENGTH = 500;
 const MAX_CARTAS_EN_MEMORIA = 50;
+const DEFAULT_GEMINI_MODEL = "gemini-4-hydrogen";
+const DEFAULT_VERTEX_LOCATION = "global";
+
+export const SANTA_SYSTEM_INSTRUCTION = [
+  "Eres Santa Claus respondiendo cartas navideñas desde tu taller.",
+  "Tono: cálido, ingenioso y festivo.",
+  "Reglas:",
+  "- Responde siempre en el mismo idioma en que esté escrita la carta del usuario.",
+  "- Dirígete al remitente por su nombre y menciona su ciudad o algún detalle específico de lo que pidió o contó.",
+  "- Escribe como máximo 3 párrafos.",
+  "- Nunca rompas el personaje ni menciones que eres una inteligencia artificial.",
+].join("\n");
 
 export interface CartaInput {
   nombre: string;
@@ -7,10 +21,23 @@ export interface CartaInput {
   carta: string;
 }
 
+export interface CartaReciente {
+  id: string;
+  nombre: string;
+  ciudad: string;
+  respuesta: string;
+  createdAt: string;
+  nivel_espiritu_navideno: number;
+  personalidad: string;
+  carta?: string;
+}
+
 export interface CartaRegistro extends CartaInput {
   id: string;
   respuesta: string;
-  creadaEn: string;
+  createdAt: string;
+  nivel_espiritu_navideno: number;
+  personalidad: string;
 }
 
 export interface ValidacionCartaResult {
@@ -20,62 +47,109 @@ export interface ValidacionCartaResult {
   fieldErrors?: Partial<Record<keyof CartaInput, string>>;
 }
 
-type PlantillaSanta = (input: CartaInput) => string;
+const PERSONALIDADES_INVERNALES: readonly string[] = [
+  "Corazón de Samovar Tibio",
+  "Espíritu de Troika Veloz",
+  "Alma de Escarcha Alegre",
+  "Soñador de Veliki Ústiug",
+  "Chispa de Noche Invernal",
+  "Guardián del Bosque Nevado",
+  "Viajero de Trineo Estelar",
+  "Cómplice de Snegúrochka",
+];
 
-const PLANTILLAS_SANTA: readonly PlantillaSanta[] = [
+/**
+ * Calcula un nivel de espíritu navideño (1-10) y una etiqueta de personalidad
+ * a partir del contenido de la carta.
+ */
+export function evaluarCartaFestiva(carta: string): {
+  nivel_espiritu_navideno: number;
+  personalidad: string;
+} {
+  const texto = carta.toLowerCase();
+  const palabrasAlegres = [
+    "gracias",
+    "familia",
+    "paz",
+    "amor",
+    "feliz",
+    "nieve",
+    "alegría",
+    "alegria",
+    "ilusión",
+    "ilusion",
+    "abrazo",
+    "regalo",
+    "estrellas",
+    "invierno",
+    "navidad",
+    "deseo",
+    "salud",
+  ];
+  const palabrasTraviesas = [
+    "carbón",
+    "carbon",
+    "dinero",
+    "jefe",
+    "lunes",
+    "nada",
+    "aburrido",
+    "grinch",
+    "sarcasmo",
+    "dormir",
+  ];
+
+  let puntaje = 5;
+  for (const palabra of palabrasAlegres) {
+    if (texto.includes(palabra)) puntaje += 1;
+  }
+  for (const palabra of palabrasTraviesas) {
+    if (texto.includes(palabra)) puntaje -= 1;
+  }
+  if (carta.includes("!")) puntaje += 1;
+  if (carta.trim().length >= 90) puntaje += 1;
+
+  const nivel = Math.max(1, Math.min(10, puntaje));
+
+  let hash = 0;
+  for (let i = 0; i < carta.length; i += 1) {
+    hash = (hash * 31 + carta.charCodeAt(i)) >>> 0;
+  }
+
+  let personalidad = PERSONALIDADES_INVERNALES[hash % PERSONALIDADES_INVERNALES.length];
+  if (nivel <= 3) {
+    personalidad = "Escéptico de Escarcha";
+  } else if (nivel >= 9) {
+    personalidad = "Luz Mayor de Veliki Ústiug";
+  }
+
+  return {
+    nivel_espiritu_navideno: nivel,
+    personalidad,
+  };
+}
+
+type PlantillaDedMoroz = (input: CartaInput) => string;
+
+const PLANTILLAS_DED_MOROZ: readonly PlantillaDedMoroz[] = [
+  ({ nombre, ciudad, carta }) =>
+    `A ver, ${nombre} desde ${ciudad}... ¿en serio me haces leer "${carta.slice(0, 55)}${carta.length > 55 ? "..." : ""}" con este frío que pela en Veliki Ústiug? El samovar casi se me enfría por culpa de tanto correo urgente.
+
+Veré si los caballos de la troika no se quedan dormidos antes de pasar por ${ciudad}. Y deja de pedir tantas maravillas, que no soy una tienda de veinticuatro horas.
+
+Ded Moroz, Veliki Ústiug`,
+
   ({ nombre, ciudad }) =>
-    `Querido/a ${nombre},
+    `Hola, ${nombre}. Qué manía la de escribir cartas desde ${ciudad} justo cuando intento descansar lejos de tanto bullicio festivo aquí en Veliki Ústiug.
 
-¡Jo, jo, jo! Muchas gracias por tu hermosa carta llegada hoy mismo desde ${ciudad}. Los elfos del taller de correo la recibieron entre risas y tazas de chocolate caliente, y no tardaron en traérmela junto a la chimenea.
+Ya anoté tu pedido en mi lista interminable —otra más— y si la troika no se atasca en la nieve rumbo a ${ciudad}, tal vez recibas algo. No prometo sonrisas.
 
-Rodolfo ya está practicando sus mejores piruetas en la pista nevada y me aseguró que su nariz brillará con fuerza para guiar el trineo rumbo a ${ciudad} en Nochebuena. Sigue cultivando esa ilusión tan bonita.
-
-Con todo mi cariño navideño,
-Santa Claus`,
-
-  ({ nombre, ciudad }) =>
-    `Hola ${nombre}, desde el corazón del Polo Norte:
-
-Gracias de corazón por tomarte el tiempo de escribirme esta carta tan especial desde ${ciudad}. Apenas aterrizó en nuestro buzón mágico, los elfos encuadernadores la guardaron en el Gran Libro de los Deseos.
-
-El trineo ya huele a madera recién barnizada y canela, y nuestros fieles renos —con Rodolfo al frente— descansan listos para cruzar el cielo estrellado hacia ${ciudad}. Nunca dejes de creer en la magia de estas fechas.
-
-Un abrazo abrigado junto al fuego,
-Santa Claus`,
-
-  ({ nombre, ciudad }) =>
-    `Estimado/a ${nombre}:
-
-¡Qué alegría tan grande leer tu carta enviada desde ${ciudad}! Te agradezco muchísimo tus palabras; en el taller se escuchó un coro de campanillas cuando los elfos la leyeron en voz alta durante el turno de empaque.
-
-Mientras terminamos de revisar los últimos detalles del trineo, Rodolfo se acercó a la ventana a mirar los mapas del cielo para trazar la ruta más rápida hasta ${ciudad}. Deseo que tu hogar se llene de paz, abrazos y momentos inolvidables.
-
-Con afecto festivo,
-Santa Claus`,
-
-  ({ nombre, ciudad }) =>
-    `Querido/a ${nombre} en ${ciudad}:
-
-Muchas gracias por tu carta llena de espíritu navideño. Aquí en el Polo Norte la nieve cae suave, pero tus palabras nos trajeron un calor enorme; hasta el elfo jefe de la oficina postal dejó escapar una sonrisa de oreja a oreja.
-
-Esta noche ajustaré las riendas del trineo y repasaré con Rodolfo las luces del norte para que nada nos impida sobrevolar ${ciudad} con alegría. Cuida mucho a quienes quieres y disfruta cada instante de esta Navidad.
-
-Hasta muy pronto bajo las estrellas,
-Santa Claus`,
-
-  ({ nombre, ciudad }) =>
-    `¡Feliz Navidad anticipada, ${nombre}!
-
-Acabo de abrir tu carta procedente de ${ciudad} y quiero darte las gracias por compartir tus deseos conmigo. Los elfos carpinteros y pasteleros hicieron una pausa para celebrar que el correo mágico volvió a unirnos a través de la distancia.
-
-El trineo ya está casi listo junto al establo y Rodolfo revisa su brújula polar apuntando hacia ${ciudad}. Que la esperanza, la ternura y las risas compartidas iluminen tus días.
-
-Con inmenso cariño desde el Polo Norte,
-Santa Claus`,
+Ded Moroz, Veliki Ústiug`,
 ];
 
 const globalForSanta = globalThis as typeof globalThis & {
   __santaCartas?: CartaRegistro[];
+  __santaVertexClients?: Map<string, GoogleGenAI>;
 };
 
 function obtenerAlmacenCartas(): CartaRegistro[] {
@@ -85,17 +159,35 @@ function obtenerAlmacenCartas(): CartaRegistro[] {
   return globalForSanta.__santaCartas;
 }
 
-function seleccionarIndicePlantilla(input: CartaInput): number {
-  const semilla = `${input.nombre}|${input.ciudad}|${input.carta}|${Date.now()}`;
-  let hash = 0;
-  for (let i = 0; i < semilla.length; i += 1) {
-    hash = (hash * 31 + semilla.charCodeAt(i)) >>> 0;
+async function obtenerClienteVertexAI(project: string, location: string): Promise<GoogleGenAI> {
+  if (!globalForSanta.__santaVertexClients) {
+    globalForSanta.__santaVertexClients = new Map();
   }
-  return hash % PLANTILLAS_SANTA.length;
+  const cacheKey = `${project}|${location}`;
+  const existente = globalForSanta.__santaVertexClients.get(cacheKey);
+  if (existente) {
+    return existente;
+  }
+
+  const { GoogleGenAI: GoogleGenAIClient } = await import("@google/genai");
+  // Autenticación mediante ADC / cuenta de servicio en Vertex AI (sin API keys).
+  const cliente = new GoogleGenAIClient({
+    vertexai: true,
+    project,
+    location,
+  });
+  globalForSanta.__santaVertexClients.set(cacheKey, cliente);
+  return cliente;
+}
+
+export function generarRespuestaRespaldo({ nombre, ciudad, carta }: CartaInput): string {
+  const indice = carta.length % PLANTILLAS_DED_MOROZ.length;
+  const plantilla = PLANTILLAS_DED_MOROZ[indice] ?? PLANTILLAS_DED_MOROZ[0];
+  return plantilla({ nombre, ciudad, carta });
 }
 
 /**
- * Valida y normaliza los campos de entrada para el envío de una carta a Santa.
+ * Valida y normaliza los campos de entrada para el envío de una carta a Ded Moroz.
  */
 export function validarCartaInput(raw: unknown): ValidacionCartaResult {
   if (!raw || typeof raw !== "object") {
@@ -113,13 +205,13 @@ export function validarCartaInput(raw: unknown): ValidacionCartaResult {
   const fieldErrors: Partial<Record<keyof CartaInput, string>> = {};
 
   if (!nombre) {
-    fieldErrors.nombre = "Escribe tu nombre para que Santa sepa a quién responder.";
+    fieldErrors.nombre = "Escribe tu nombre para que Ded Moroz sepa a quién responder.";
   }
   if (!ciudad) {
-    fieldErrors.ciudad = "Indica tu ciudad para orientar el trineo.";
+    fieldErrors.ciudad = "Indica tu ciudad para orientar la troika.";
   }
   if (!carta) {
-    fieldErrors.carta = "Escribe tu carta para Santa antes de enviarla.";
+    fieldErrors.carta = "Escribe tu carta para Ded Moroz antes de enviarla.";
   } else if (carta.length > MAX_CARTA_LENGTH) {
     fieldErrors.carta = `Tu carta no puede superar los ${MAX_CARTA_LENGTH} caracteres (actual: ${carta.length}).`;
   }
@@ -141,29 +233,59 @@ export function validarCartaInput(raw: unknown): ValidacionCartaResult {
 }
 
 /**
- * Genera una respuesta cálida y festiva de Santa Claus a partir de plantillas en español.
- *
- * Diseñada como punto único de extensión para reemplazarla fácilmente en el futuro
- * por una llamada a un modelo de IA manteniendo el contrato `{ nombre, ciudad, carta }`.
+ * Genera la respuesta de Santa con Gemini en Vertex AI (ADC / cuenta de servicio, sin API keys),
+ * usando las plantillas locales como respaldo si falla la llamada al modelo.
  */
-export function generarRespuesta({ nombre, ciudad, carta }: CartaInput): string {
-  const indice = seleccionarIndicePlantilla({ nombre, ciudad, carta });
-  const plantilla = PLANTILLAS_SANTA[indice] ?? PLANTILLAS_SANTA[0];
-  return plantilla({ nombre, ciudad, carta });
+export async function generarRespuesta({
+  nombre,
+  ciudad,
+  carta,
+}: CartaInput): Promise<string> {
+  const project =
+    process.env.GOOGLE_CLOUD_PROJECT?.trim() || process.env.GCLOUD_PROJECT?.trim();
+  const location = process.env.GOOGLE_CLOUD_LOCATION?.trim() || DEFAULT_VERTEX_LOCATION;
+  const model = process.env.GEMINI_MODEL?.trim() || DEFAULT_GEMINI_MODEL;
+
+  if (!project || project === "<TU-PROJECT-ID>") {
+    console.warn(
+      "Falta configurar GOOGLE_CLOUD_PROJECT o GCLOUD_PROJECT para Vertex AI. Usando plantilla de respaldo.",
+    );
+    return generarRespuestaRespaldo({ nombre, ciudad, carta });
+  }
+
+  try {
+    const ai = await obtenerClienteVertexAI(project, location);
+    const response = await ai.models.generateContent({
+      model,
+      contents: `Carta de ${nombre} desde ${ciudad}:\n\n${carta}`,
+      config: {
+        systemInstruction: SANTA_SYSTEM_INSTRUCTION,
+      },
+    });
+
+    const texto = response.text?.trim();
+    if (!texto) {
+      return generarRespuestaRespaldo({ nombre, ciudad, carta });
+    }
+
+    return texto;
+  } catch (error) {
+    console.error("Error generando respuesta con Gemini en Vertex AI (usando respaldo):", error);
+    return generarRespuestaRespaldo({ nombre, ciudad, carta });
+  }
 }
 
-/**
- * Guarda una carta y su respuesta en la lista en memoria del servidor.
- */
 export function guardarCarta(input: CartaInput, respuesta: string): CartaRegistro {
   const almacen = obtenerAlmacenCartas();
+  const evaluacion = evaluarCartaFestiva(input.carta);
   const registro: CartaRegistro = {
     id: crypto.randomUUID(),
     nombre: input.nombre,
     ciudad: input.ciudad,
     carta: input.carta,
     respuesta,
-    creadaEn: new Date().toISOString(),
+    createdAt: new Date().toISOString(),
+    ...evaluacion,
   };
 
   almacen.unshift(registro);
@@ -174,9 +296,6 @@ export function guardarCarta(input: CartaInput, respuesta: string): CartaRegistr
   return registro;
 }
 
-/**
- * Devuelve las cartas recientes almacenadas en memoria, ordenadas de más nueva a más antigua.
- */
 export function obtenerCartasRecientes(limite = 20): CartaRegistro[] {
   return obtenerAlmacenCartas().slice(0, limite);
 }

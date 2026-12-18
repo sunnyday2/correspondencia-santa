@@ -1,23 +1,10 @@
 import type { Metadata } from "next";
-import { Lora, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 
-const plusJakarta = Plus_Jakarta_Sans({
-  variable: "--font-jakarta",
-  subsets: ["latin"],
-  display: "swap",
-});
-
-const lora = Lora({
-  variable: "--font-lora",
-  subsets: ["latin"],
-  display: "swap",
-});
-
 export const metadata: Metadata = {
-  title: "La Correspondencia de Santa | Oficina Postal del Polo Norte",
+  title: "La Correspondencia de Ded Moroz | Oficina Postal de Veliki Ústiug",
   description:
-    "Envía tu carta navideña al Polo Norte y recibe al instante una postal cálida de respuesta de Santa Claus.",
+    "Envía tu carta invernal a Veliki Ústiug y recibe al instante una postal de respuesta de Ded Moroz.",
 };
 
 export default function RootLayout({
@@ -26,11 +13,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html
-      lang="es"
-      className={`${plusJakarta.variable} ${lora.variable} h-full antialiased`}
-    >
-      <body className="min-h-full flex flex-col selection:bg-[#a31c24]/15 selection:text-[#1e2420]">
+    <html lang="es" className="h-full antialiased">
+      <body className="min-h-full flex flex-col selection:bg-[#8B1A1A]/15 selection:text-[#0B0B0D]">
         {children}
       </body>
     </html>
