@@ -12,4 +12,3 @@ yarn-debug.log*
 pnpm-debug.log*
 *.tsbuildinfo
 coverage/
-*.json
