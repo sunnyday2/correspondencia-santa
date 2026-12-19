@@ -39,6 +39,8 @@ export interface CartaReciente {
   nivel_espiritu_navideno: number;
   personalidad: string;
   carta?: string;
+  /** Id de la estampilla elegida (ver `src/lib/estampillas.ts`). */
+  estampilla?: string;
 }
 
 export interface CartaRegistro extends CartaInput {
