@@ -2,7 +2,9 @@
 
 ## 1. Objetivo
 
-**La Correspondencia de Ded Moroz** (repositorio `correspondencia-santa`) es una aplicación web interactiva con temática invernal inspirada en la oficina postal de **Veliki Ústiug** y la estética artesanal de laca rusa **Zhostovo**. Permite a cualquier persona escribir y enviar una carta a Ded Moroz, recibir al instante una respuesta en formato de postal navideña generada con IA (o respaldo local) junto con una evaluación de espíritu navideño, y consultar el historial reciente de cartas guardadas.
+**La Correspondencia de Ded Moroz** (repositorio `correspondencia-santa`) es una aplicación web interactiva con temática invernal inspirada en la oficina postal de **Veliki Ústiug** y la estética artesanal de laca rusa **Zhostovo**. Permite a cualquier persona escribir y enviar una carta a Ded Moroz, recibir al instante una respuesta en formato de postal navideña generada con IA (o respaldo local) junto con una evaluación de espíritu navideño, descargar esa postal en un archivo PDF (con la carta original y la respuesta) y consultar el historial reciente de cartas guardadas.
+
+Incluye también una **radio navideña** con lista de emisoras y un botón de audífonos para escuchar o apagar la música.
 
 Además, incorpora una capa ambiental interactiva tipo **mini-juego** donde las cajitas de regalo y copos de nieve flotantes se comportan como burbujas explotables con confeti de colores y contador regresivo hasta despejar la pantalla.
 
@@ -17,6 +19,8 @@ El proyecto está construido con Next.js (App Router) y preparado para ejecutars
 - **Lenguaje:** TypeScript (`^5`)
 - **Estilos:** Tailwind CSS `4.3.3` (`@tailwindcss/turbopack`) y estilos personalizados en `src/app/globals.css`
 - **IA generativa:** `@google/genai` `^2.32.0` configurado para **Vertex AI / Google Cloud** mediante **ADC / cuenta de servicio** (sin API keys), modelo `gemini-4-hydrogen` por defecto y variables de entorno para proyecto, ubicación y modelo
+- **Generación de PDF:** módulo propio sin dependencias (`src/lib/postalPdf.ts`) que escribe el PDF en el cliente con las fuentes estándar Helvetica; texto seleccionable y sin servicios externos
+- **Audio:** elemento HTML `<audio>` nativo; sin dependencias adicionales
 - **Base de datos:** `@google-cloud/firestore` `^8.7.1` (colección `cartas`)
 - **Calidad de código:** ESLint `^10` (`eslint-config-next`)
 - **Runtime / Contenedor:** Node.js `22` (`node:22-alpine` en producción)
@@ -60,6 +64,15 @@ El proyecto está construido con Next.js (App Router) y preparado para ejecutars
   - Si falta configuración de proyecto o falla la llamada al modelo, recurre automáticamente a las plantillas locales de respaldo en `src/lib/santa.ts`.
   - Calcula `nivel_espiritu_navideno` (`1–10`) y `personalidad` mediante `evaluarCartaFestiva()`.
 
+#### 4.2.1 Descarga de la postal en PDF
+- **Botón:** bajo la postal se muestra `"Descargar postal en PDF"` (`type="button"`). Solo aparece cuando hay una postal visible, ya sea recién generada o reabierta desde `"Cartas recientes"`. Mientras se genera el archivo queda deshabilitado con el texto `"Preparando PDF..."` y el resultado se anuncia en una región `aria-live="polite"` (`"PDF descargado"` o `"No se pudo crear el PDF. Inténtalo de nuevo."`).
+- **Generación en cliente:** `src/lib/postalPdf.ts` expone `construirPostalPdf(postal)` (devuelve los bytes del PDF) y `descargarPostalPdf(postal)` (los descarga con un `Blob`). Usa los datos ya en memoria; no hay llamada adicional al servidor ni a Firestore.
+- **Contenido del PDF:** hoja `A5` horizontal con el marco de la postal (borde dorado y carmesí sobre fondo crema), cabecera `"Correo Aéreo • Veliki Ústiug"`, destinatario (`nombre`, `ciudad`, fecha/hora), `Espíritu X/10` y `personalidad`, la **carta original completa** del usuario (sección `"Tu carta"`), la respuesta completa de Ded Moroz (sección `"Respuesta de Ded Moroz"`) y la firma `"Ded Moroz, Veliki Ústiug"`. Si el contenido no cabe, continúa en páginas adicionales con el mismo marco y numeración `n/N`; no se recorta.
+- **Postales del historial:** `GET /api/cartas` no devuelve el texto de la carta (para no exponer públicamente cartas ajenas). Por eso el PDF de una postal reabierta desde `"Cartas recientes"` omite la sección `"Tu carta"`; el PDF de la postal recién generada en la sesión sí la incluye.
+- **Texto, no captura:** el PDF usa texto vectorial (seleccionable y accesible), no una imagen de la pantalla. Se usan las fuentes estándar del PDF (WinAnsi / Latin-1), por lo que los caracteres latinos con acento, `ñ` y comillas tipográficas se ven bien; los caracteres fuera de ese conjunto (por ejemplo cirílico o emojis) se sustituyen por `?`.
+- **Nombre del archivo:** `postal-ded-moroz-<nombre-slug>-<AAAAMMDD>.pdf`, donde `<nombre-slug>` es el nombre en minúsculas, sin acentos, con guiones y limitado a 40 caracteres (`amigo` si queda vacío).
+- **Privacidad:** el PDF se genera y se guarda solo en el dispositivo del usuario; no se sube ni se persiste.
+
 ### 4.3 Cartas recientes (Panel derecho — Pestaña `"Cartas recientes"`)
 - **Consulta al servidor:** al cargar la aplicación y al cambiar de pestaña se consulta `GET /api/cartas` (`Cache-Control: no-store`, `force-dynamic`), que obtiene hasta `20` cartas recientes desde Cloud Firestore ordenadas por `createdAt` descendente (`obtenerCartasRecientesFirestore`).
 - **Historial navegable:** muestra remitente, ciudad, fecha/hora, insignias de espíritu navideño y personalidad, extracto de la respuesta y un botón `"Ver postal de <nombre>"` para abrir esa respuesta nuevamente en la pestaña `"Postal de Ded Moroz"`.
@@ -75,6 +88,18 @@ El proyecto está construido con Next.js (App Router) y preparado para ejecutars
   - Con cada burbuja explotada, el contador de elementos restantes disminuye en `1` hasta poder llegar a `0` (ninguna restante en pantalla).
   - Un panel HUD compacto en la esquina inferior derecha (`z-40`) muestra el contador regresivo (`Restantes: N`), un botón de reinicio (`"Volver a lanzar"` / `"Jugar de nuevo"`) disponible tras explotar al menos una burbuja o al completar todas (`0` restantes con mensaje festivo `"¡Todas explotadas!"`), y el control accesible `"Pausar animación"` / `"Activar animación"` (WCAG 2.2.2).
 
+### 4.5 Radio navideña (`src/components/RadioNavidena.tsx`)
+- **Ubicación:** control fijo en la esquina inferior izquierda (`z-40`), opuesto al HUD del mini-juego. Sin reproducción automática: la música solo suena tras una acción del usuario.
+- **Botón de audífonos:** botón circular con icono SVG de audífonos que **enciende o apaga** la música (`aria-pressed`, `aria-label` `"Escuchar música"` / `"Apagar música"`). Los cambios de estado se anuncian en una región `aria-live="polite"`.
+- **Lista de emisoras:** botón `"📻 <título de la emisora>"` que abre y cierra la lista (`aria-expanded`). La lista es un grupo de botones de radio (`<input type="radio">` en un `<fieldset>` con leyenda `"Radio navideña"`), navegable con teclado. Elegir una emisora la reproduce de inmediato y la deja en bucle (`loop`).
+- **Emisoras (`src/lib/radio.ts`):**
+  1. Mariah Carey, `"All I Want for Christmas Is You"`
+  2. `"Shchedryk"` (Mykola Leontovych)
+  3. `"El Cascanueces"` (Piotr I. Chaikovski)
+  4. `"И уносит меня"` (Чародеи)
+  5. `"В лесу родилась ёлочка"`
+- **Archivos de audio:** se sirven desde `public/audio/` (nombres en `public/audio/README.md`) y **no se incluyen en el repositorio**: las grabaciones de Mariah Carey y de Чародеи tienen derechos de autor y deben agregarse solo si se cuenta con licencia. Si falta un archivo, la emisora muestra `"Pista no disponible. Prueba con otra emisora."` y las demás siguen funcionando. Se carga bajo demanda (`preload="none"`).
+
 ---
 
 ## 5. Estructura de archivos
@@ -82,6 +107,8 @@ El proyecto está construido con Next.js (App Router) y preparado para ejecutars
 ```text
 correspondencia-santa/
 ├── public/
+│   ├── audio/
+│   │   └── README.md                    # Archivos MP3 esperados por la radio (no incluidos)
 │   └── images/
 │       ├── ded-moroz-troika-header.jpg  # Ilustración principal del trineo de Ded Moroz
 │       └── nieve-footer.jpg             # Paisaje invernal panorámico del footer
@@ -98,10 +125,13 @@ correspondencia-santa/
 │   ├── components/
 │   │   ├── CorrespondenciaApp.tsx       # Interfaz interactiva cliente (formulario + buzón)
 │   │   ├── PostalGarlandTrim.tsx        # Franja postal tricolor con guirnalda micro-LED
+│   │   ├── RadioNavidena.tsx            # Radio navideña: botón de audífonos y lista de emisoras
 │   │   ├── SnowfallBackdrop.tsx         # Nieve/regalos interactivos con explosión de burbuja y confeti
 │   │   └── ZhostovoFrame.tsx            # Marco lacado Zhostovo con flores SVG
 │   └── lib/
 │       ├── firestore.ts                 # Cliente singleton y consultas a Cloud Firestore
+│       ├── postalPdf.ts                 # Generación y descarga del PDF de la postal (cliente, sin dependencias)
+│       ├── radio.ts                     # Lista de emisoras de la radio navideña
 │       └── santa.ts                     # Validación, evaluación festiva, Gemini Vertex AI y respaldo local
 ├── Dockerfile                           # Imagen multi-etapa de producción (0.0.0.0:8080)
 ├── next.config.ts                       # output: 'standalone', Firestore external, Turbopack CSS
@@ -180,6 +210,8 @@ gcloud run deploy correspondencia-santa \
 
 - **IA en Vertex AI sin API keys (`src/lib/santa.ts` y `src/app/api/carta/route.ts`):** `generarRespuesta({ nombre, ciudad, carta })` encapsula la llamada a `@google/genai` con `vertexai: true` y autenticación ADC / cuenta de servicio (leyendo `GOOGLE_CLOUD_PROJECT` / `GCLOUD_PROJECT`, `GOOGLE_CLOUD_LOCATION` y `GEMINI_MODEL`, con `gemini-4-hydrogen` por defecto), aplicando un `systemInstruction` cálido, ingenioso y festivo en el idioma de la carta (máximo 3 párrafos) y respaldo automático a las plantillas locales si la llamada falla.
 - **Persistencia en Cloud Firestore (`src/lib/firestore.ts`):** se inicializa `Firestore` de forma perezosa con singleton en `globalThis.__santaFirestore` para no fallar en tiempo de build; en `POST /api/carta` los errores de escritura se registran sin bloquear la entrega de la postal al usuario.
+- **PDF generado en el cliente con un escritor propio:** se evita un endpoint de servidor y un navegador headless en Cloud Run (más memoria, imagen más pesada y arranque en frío más lento). Los datos de la postal ya están en el navegador, así que no hay costo extra de servidor ni acceso adicional a Firestore. Se escribe el PDF directamente (fuentes estándar, texto vectorial) en lugar de añadir `jspdf` o `html2canvas`: no suma dependencias ni peso al bundle y el texto queda seleccionable. La contrapartida es la limitación de fuentes estándar (Latin-1).
+- **Radio con `<audio>` nativo y sin audio en el repositorio:** no hay dependencias ni servicios externos. Los MP3 se agregan por separado en `public/audio/` por temas de derechos de autor. Nunca se reproduce sola, por política de autoplay de los navegadores y por accesibilidad.
 - **Tipografía del sistema sin fetch remoto en build:** se eligieron pilas tipográficas locales en `src/app/globals.css` para que `npm run build` y `docker build` funcionen sin acceso saliente a Google Fonts.
 - **Juego de burbujas sobre capas no bloqueantes:** el telón de caída (`z-20`) no intercepta eventos fuera de cada cajita/copo, adapta la cantidad total según el breakpoint (`10` en móvil, `18` en `sm+`) para que siempre se pueda llegar a `0`, y anima las explosiones únicamente con `transform` y `opacity` respetando `prefers-reduced-motion`.
 - **Contenedor `standalone` no-root:** el `Dockerfile` copia únicamente `.next/standalone`, `.next/static` y `public`, ejecutando `node server.js` bajo el usuario `nextjs` en `0.0.0.0:8080`.
@@ -188,6 +220,8 @@ gcloud run deploy correspondencia-santa \
 
 ## 9. Pendientes
 
-- **Pruebas automatizadas y verificación E2E en navegador:** añadir pruebas unitarias/integración para `validarCartaInput`, `evaluarCartaFestiva`, `generarRespuesta`, `/api/carta` y `/api/cartas`, además de pruebas de navegador (desktop y móvil) incluyendo el mini-juego de explosión de burbujas.
+- **Pruebas automatizadas y verificación E2E en navegador:** añadir pruebas unitarias/integración para `validarCartaInput`, `evaluarCartaFestiva`, `generarRespuesta`, `/api/carta` y `/api/cartas`, además de pruebas de navegador (desktop y móvil) incluyendo el mini-juego de explosión de burbujas la descarga del PDF (nombre de archivo, contenido, carta original y mensajes largos con varias páginas) y la radio (encender/apagar, cambio de emisora y pista no disponible).
+- **Audio de la radio:** conseguir y licenciar los MP3 de las cinco emisoras. Para `Shchedryk`, `El Cascanueces` y `В лесу родилась ёлочка` las composiciones son de dominio público, pero cada grabación tiene su propia licencia. Confirmar además el título exacto de la canción de Чародеи.
+- **Soporte de alfabetos no latinos en el PDF:** incrustar una fuente Unicode (por ejemplo, con cirílico) si se quieren cartas en ruso u otros alfabetos.
 - **Limpieza de recursos no referenciados:** verificar y retirar si ya no se utiliza el archivo `src/app/api/ded-moroz-na-troyke.jpg`.
 - **Rate limiting y moderación adicional:** incorporar límite de tasa por IP/sesión en `POST /api/carta` para proteger la cuota de Gemini y Firestore en producción.
