@@ -39,14 +39,14 @@ export const EMISORAS: readonly Emisora[] = [
   },
   {
     id: "charodei",
-    titulo: "И уносит меня (Чародеи)",
-    artista: "Чародеи",
+    titulo: "I unosit menya (Charodei)",
+    artista: "Charodei",
     // Pendiente: pegar aquí el id del video oficial (la parte después de `v=` en la URL de YouTube).
     youtubeId: undefined,
   },
   {
     id: "elochka",
-    titulo: "В лесу родилась ёлочка",
+    titulo: "V lesu rodilas yolochka",
     artista: "Canción tradicional",
     src: "/audio/v-lesu-rodilas-yolochka.mp3",
   },

@@ -101,10 +101,10 @@ El proyecto está construido con Next.js (App Router) y preparado para ejecutars
   1. Mariah Carey, `"All I Want for Christmas Is You"`
   2. `"Shchedryk"` (Mykola Leontovych)
   3. `"El Cascanueces"` (Piotr I. Chaikovski)
-  4. `"И уносит меня"` (Чародеи)
-  5. `"В лесу родилась ёлочка"`
-- **Canciones con derechos de autor (Mariah Carey y Чародеи):** se reproducen con el **reproductor incrustado oficial de YouTube** (`youtube-nocookie.com`, campo `youtubeId` de `src/lib/radio.ts`). La plataforma aporta las licencias; la app no aloja ni copia el audio. El reproductor es visible mientras suena (no se oculta, por los términos de YouTube) y se desmonta al apagar la música. Si una emisora no tiene `youtubeId` ni `src`, muestra `"Pista no disponible. Prueba con otra emisora."`.
-- **Canciones de dominio público (`Shchedryk`, `El Cascanueces`, `В лесу родилась ёлочка`):** usan `<audio>` con archivos MP3 en `public/audio/` (nombres en `public/audio/README.md`), que **no se incluyen en el repositorio**. Si falta un archivo, la emisora muestra el mismo mensaje y las demás siguen funcionando. Se carga bajo demanda (`preload="none"`).
+  4. `"I unosit menya"` (Charodei, transliterado del ruso)
+  5. `"V lesu rodilas yolochka"`
+- **Canciones con derechos de autor (Mariah Carey y Charodei):** se reproducen con el **reproductor incrustado oficial de YouTube** (`youtube-nocookie.com`, campo `youtubeId` de `src/lib/radio.ts`). La plataforma aporta las licencias; la app no aloja ni copia el audio. El reproductor es visible mientras suena (no se oculta, por los términos de YouTube) y se desmonta al apagar la música. Si una emisora no tiene `youtubeId` ni `src`, muestra `"Pista no disponible. Prueba con otra emisora."`.
+- **Canciones de dominio público (`Shchedryk`, `El Cascanueces`, `V lesu rodilas yolochka`):** usan `<audio>` con archivos MP3 en `public/audio/` (nombres en `public/audio/README.md`), que **no se incluyen en el repositorio**. Si falta un archivo, la emisora muestra el mismo mensaje y las demás siguen funcionando. Se carga bajo demanda (`preload="none"`).
 
 ---
 
@@ -230,7 +230,7 @@ gcloud run deploy correspondencia-santa \
 ## 9. Pendientes
 
 - **Pruebas automatizadas y verificación E2E en navegador:** añadir pruebas unitarias/integración para `validarCartaInput`, `evaluarCartaFestiva`, `generarRespuesta`, `/api/carta` y `/api/cartas`, además de pruebas de navegador (desktop y móvil) incluyendo el mini-juego de explosión de burbujas la descarga del PDF (nombre de archivo, contenido, carta original y mensajes largos con varias páginas) y la radio (encender/apagar, cambio de emisora y pista no disponible).
-- **Audio de la radio:** conseguir MP3 con licencia libre para `Shchedryk`, `El Cascanueces` y `В лесу родилась ёлочка` (las composiciones son de dominio público, pero cada grabación tiene su propia licencia). Verificar el `youtubeId` de Mariah Carey y completar el de Чародеи, confirmando el título exacto de la canción. Revisar que los videos permitan incrustarse.
+- **Audio de la radio:** conseguir MP3 con licencia libre para `Shchedryk`, `El Cascanueces` y `V lesu rodilas yolochka` (las composiciones son de dominio público, pero cada grabación tiene su propia licencia). Verificar el `youtubeId` de Mariah Carey y completar el de Charodei, confirmando el título exacto de la canción. Revisar que los videos permitan incrustarse.
 - **Soporte de alfabetos no latinos en el PDF:** incrustar una fuente Unicode (por ejemplo, con cirílico) si se quieren cartas en ruso u otros alfabetos.
 - **Limpieza de recursos no referenciados:** verificar y retirar si ya no se utiliza el archivo `src/app/api/ded-moroz-na-troyke.jpg`.
 - **Rate limiting y moderación adicional:** incorporar límite de tasa por IP/sesión en `POST /api/carta` para proteger la cuota de Gemini y Firestore en producción.
