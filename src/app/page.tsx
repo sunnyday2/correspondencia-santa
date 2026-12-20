@@ -1,5 +1,6 @@
 import Image from "next/image";
 import { CorrespondenciaApp } from "@/components/CorrespondenciaApp";
+import { RadioNavidena } from "@/components/RadioNavidena";
 import { SnowfallBackdrop } from "@/components/SnowfallBackdrop";
 import { ZhostovoFrame } from "@/components/ZhostovoFrame";
 
@@ -78,6 +79,7 @@ export default function HomePage() {
       </div>
 
       <SnowfallBackdrop />
+      <RadioNavidena />
     </div>
   );
 }

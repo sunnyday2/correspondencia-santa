@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { PostalGarlandTrim } from "@/components/PostalGarlandTrim";
+import { descargarPostalPdf } from "@/lib/postalPdf";
 import { MAX_CARTA_LENGTH, type CartaInput, type CartaReciente } from "@/lib/santa";
 
 type ActiveTab = "postal" | "recientes";
@@ -99,6 +100,7 @@ export function CorrespondenciaApp() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [activeTab, setActiveTab] = useState<ActiveTab>("postal");
   const [postalActual, setPostalActual] = useState<CartaReciente | null>(null);
+  const [isGenerandoPdf, setIsGenerandoPdf] = useState(false);
 
   const [cartasRecientes, setCartasRecientes] = useState<CartaReciente[]>([]);
   const [isLoadingRecientes, setIsLoadingRecientes] = useState(true);
@@ -212,6 +214,20 @@ export function CorrespondenciaApp() {
       ciudadRef.current?.focus();
     } else if (errores.carta) {
       cartaRef.current?.focus();
+    }
+  }
+
+  function descargarPdf() {
+    if (!postalActual || isGenerandoPdf) return;
+    setIsGenerandoPdf(true);
+    try {
+      descargarPostalPdf(postalActual);
+      setLiveAnnouncement("PDF descargado");
+    } catch (error) {
+      console.error("Error generando el PDF de la postal:", error);
+      setLiveAnnouncement("No se pudo crear el PDF. Inténtalo de nuevo.");
+    } finally {
+      setIsGenerandoPdf(false);
     }
   }
 
@@ -886,13 +902,23 @@ export function CorrespondenciaApp() {
                               ? `Tu carta: “${postalActual.carta}”`
                               : "Postal archivada en el correo oficial de Veliki Ústiug."}
                           </p>
-                          <button
-                            type="button"
-                            onClick={() => nombreRef.current?.focus()}
-                            className="shrink-0 min-h-10 rounded-lg border border-[#c4bcb0] bg-white px-3.5 py-2 text-xs font-semibold text-[#0B0B0D] hover:border-[#8B1A1A] hover:text-[#8B1A1A] transition-colors cursor-pointer"
-                          >
-                            Escribir otra carta
-                          </button>
+                          <div className="shrink-0 flex flex-wrap gap-2">
+                            <button
+                              type="button"
+                              onClick={descargarPdf}
+                              disabled={isGenerandoPdf}
+                              className="min-h-10 rounded-lg border border-[#8B1A1A] bg-[#8B1A1A] px-3.5 py-2 text-xs font-semibold text-[#EAE6DF] hover:bg-[#6f1414] disabled:opacity-60 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                            >
+                              {isGenerandoPdf ? "Preparando PDF..." : "Descargar postal en PDF"}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => nombreRef.current?.focus()}
+                              className="min-h-10 rounded-lg border border-[#c4bcb0] bg-white px-3.5 py-2 text-xs font-semibold text-[#0B0B0D] hover:border-[#8B1A1A] hover:text-[#8B1A1A] transition-colors cursor-pointer"
+                            >
+                              Escribir otra carta
+                            </button>
+                          </div>
                         </div>
                       </div>
                     </div>
