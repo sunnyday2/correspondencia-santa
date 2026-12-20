@@ -18,11 +18,25 @@ export function RadioNavidena() {
   const [anuncio, setAnuncio] = useState("");
 
   const emisora = EMISORAS.find((e) => e.id === emisoraId) ?? EMISORAS[0];
+  const sonando = estado === "reproduciendo";
 
   async function reproducir(id: string) {
     const audio = audioRef.current;
     const destino = EMISORAS.find((e) => e.id === id);
     if (!audio || !destino) return;
+    if (destino.youtubeId) {
+      // Canción con derechos: la reproduce el reproductor incrustado de YouTube.
+      audio.pause();
+      setEstado("reproduciendo");
+      setAnuncio(`Reproduciendo ${destino.titulo}, ${destino.artista}`);
+      return;
+    }
+    if (!destino.src) {
+      audio.pause();
+      setEstado("no-disponible");
+      setAnuncio(`Pista no disponible: ${destino.titulo}`);
+      return;
+    }
     if (!audio.src.endsWith(destino.src)) {
       audio.src = destino.src;
     }
@@ -65,13 +79,24 @@ export function RadioNavidena() {
     return () => audio?.pause();
   }, []);
 
-  const sonando = estado === "reproduciendo";
-
   return (
     <div className="fixed bottom-4 left-4 z-40 flex max-w-[calc(100vw-2rem)] flex-col items-start gap-2">
       <div className="sr-only" aria-live="polite" aria-atomic="true">
         {anuncio}
       </div>
+
+      {sonando && emisora.youtubeId && (
+        <div className="w-72 max-w-full overflow-hidden rounded-xl border border-[#F2C14E]/50 bg-[#0B0B0D] shadow-lg">
+          <iframe
+            key={emisora.youtubeId}
+            title={`${emisora.titulo} - ${emisora.artista} (reproductor de YouTube)`}
+            src={`https://www.youtube-nocookie.com/embed/${encodeURIComponent(emisora.youtubeId)}?autoplay=1&loop=1&playlist=${encodeURIComponent(emisora.youtubeId)}&rel=0&playsinline=1`}
+            allow="autoplay; encrypted-media; picture-in-picture"
+            referrerPolicy="strict-origin-when-cross-origin"
+            className="block aspect-video w-full"
+          />
+        </div>
+      )}
 
       <audio
         ref={audioRef}
