@@ -1,3 +1,4 @@
+import { esEstampillaId, ESTAMPILLA_POR_DEFECTO } from "@/lib/estampillas";
 import { FieldValue, Firestore, Timestamp } from "@google-cloud/firestore";
 
 const COLLECTION_CARTAS = "cartas";
@@ -10,6 +11,7 @@ export interface GuardarCartaFirestoreInput {
   respuesta: string;
   nivel_espiritu_navideno: number;
   personalidad: string;
+  estampilla: string;
 }
 
 export interface CartaFirestoreItem {
@@ -20,6 +22,7 @@ export interface CartaFirestoreItem {
   createdAt: string;
   nivel_espiritu_navideno: number;
   personalidad: string;
+  estampilla: string;
 }
 
 const globalForFirestore = globalThis as typeof globalThis & {
@@ -71,6 +74,7 @@ export async function guardarCartaFirestore({
   respuesta,
   nivel_espiritu_navideno,
   personalidad,
+  estampilla,
 }: GuardarCartaFirestoreInput): Promise<{ id: string }> {
   const db = getFirestoreClient();
   const docRef = await db.collection(COLLECTION_CARTAS).add({
@@ -80,6 +84,7 @@ export async function guardarCartaFirestore({
     respuesta,
     nivel_espiritu_navideno,
     personalidad,
+    estampilla,
     createdAt: FieldValue.serverTimestamp(),
   });
 
@@ -105,6 +110,7 @@ export async function obtenerCartasRecientesFirestore(
       "createdAt",
       "nivel_espiritu_navideno",
       "personalidad",
+      "estampilla",
     )
     .get();
 
@@ -127,6 +133,7 @@ export async function obtenerCartasRecientesFirestore(
         typeof data.personalidad === "string" && data.personalidad.trim()
           ? data.personalidad
           : "Espíritu de Veliki Ústiug",
+      estampilla: esEstampillaId(data.estampilla) ? data.estampilla : ESTAMPILLA_POR_DEFECTO,
     };
   });
 }

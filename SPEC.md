@@ -49,6 +49,7 @@ El proyecto está construido con Next.js (App Router) y preparado para ejecutars
   - `Tu nombre` (`name="nombre"`, máximo 80 caracteres)
   - `Tu ciudad` (`name="ciudad"`, máximo 80 caracteres)
   - `Tu carta para Ded Moroz` (`name="carta"`, máximo **500 caracteres**, con contador en tiempo real)
+- **Estampilla de la carta:** grupo de botones de radio (`<fieldset>` con leyenda `"Estampilla de tu carta"`) con cuatro diseños de artesanía popular rusa, cada uno con vista previa en miniatura: `Zhostovo` (flores sobre laca negra, por defecto), `Gzhel` (azul cobalto sobre blanco), `Jojloma` (oro, rojo y negro) y `Gorodets` (flores sobre fondo amarillo). La elección se envía con la carta (`estampilla`) y se guarda en Firestore.
 - **Chips de sugerencias rápidas:** cuatro accesos directos (`Deseo para mi familia`, `Saludo a Snegúrochka`, `Un regalo con ilusión`, `Agradecimiento invernal`) que rellenan o complementan el texto respetando el límite de 500 caracteres.
 - **Validación accesible:** validación en cliente al salir del campo (`blur`) y al enviar (`submit`), con mensajes claros por campo y foco automático en el primer error. En servidor (`POST /api/carta`), se exige `carta` no vacía y `<= 500` caracteres (asignando `"un amigo"` y `"algún lugar del mundo"` si `nombre` o `ciudad` llegan vacíos).
 - **Envío:** botón `"Enviar carta a Veliki Ústiug"` que deshabilita reenvíos mientras la solicitud está en curso.
@@ -56,17 +57,20 @@ El proyecto está construido con Next.js (App Router) y preparado para ejecutars
 ### 4.2 Postal de Ded Moroz (Panel derecho — Pestaña `"Postal de Ded Moroz"`)
 - **Estado de carga:** mientras el servidor procesa la carta, el buzón muestra el mensaje `"Los elfos están entregando tu carta..."` junto con indicador visual y barra `<progress>` accesible.
 - **Cabecera Zhostovo del buzón:** fondo negro laca (`.zhostovo-header`) con motivo floral SVG, pestañas accesibles (`role="tablist"` con navegación por flechas, `Home` y `End`) y estado `"Veliki Ústiug activo"`.
-- **Formato de postal:** marco dentado tipo sello (`.postcard-stamp-frame`), papel pautado (`.postcard-paper`), cabecera `"Correo Aéreo • Veliki Ústiug"`, datos del destinatario (`nombre`, `ciudad` y fecha/hora), insignias de `Espíritu X/10` y `personalidad`, matasellos circular (`"Veliki Ústiug • INVIERNO • Expreso"`), estampilla perforada (`.mini-stamp-perforated`), mensaje manuscrito, firma `"Ded Moroz, Veliki Ústiug"` con sello de lacre `"D.M."` y extracto de la carta enviada.
+- **Formato de postal:** marco dentado tipo sello (`.postcard-stamp-frame`), papel pautado (`.postcard-paper`), cabecera `"Correo Aéreo • Veliki Ústiug"`, datos del destinatario (`nombre`, `ciudad` y fecha/hora), insignias de `Espíritu X/10` y `personalidad`, matasellos circular (`"Veliki Ústiug • INVIERNO • Expreso"`), estampilla perforada (`.mini-stamp-perforated`) con el diseño elegido (`EstampillaSvg`), mensaje manuscrito, firma `"Ded Moroz, Veliki Ústiug"` con sello de lacre `"D.M."` y extracto de la carta enviada.
 - **Generación de respuesta (`src/lib/santa.ts` y `POST /api/carta`):**
   - `POST /api/carta` delega en `await generarRespuesta({ nombre, ciudad, carta })` dentro de `src/lib/santa.ts`.
   - `generarRespuesta` usa el SDK oficial `@google/genai` configurado para Vertex AI (`vertexai: true`, autenticación por ADC / cuenta de servicio, sin API keys), leyendo proyecto (`GOOGLE_CLOUD_PROJECT` / `GCLOUD_PROJECT`), ubicación (`GOOGLE_CLOUD_LOCATION`, por defecto `global`) y modelo (`GEMINI_MODEL`, por defecto `gemini-4-hydrogen`) desde variables de entorno.
   - Utiliza un `systemInstruction` donde Santa responde con tono **cálido, ingenioso y festivo**, en el **mismo idioma de la carta** y en un **máximo de 3 párrafos**.
   - Si falta configuración de proyecto o falla la llamada al modelo, recurre automáticamente a las plantillas locales de respaldo en `src/lib/santa.ts`.
+  - Valida `estampilla` contra la lista de `src/lib/estampillas.ts`; cualquier valor desconocido o ausente se reemplaza por `zhostovo`.
   - Calcula `nivel_espiritu_navideno` (`1–10`) y `personalidad` mediante `evaluarCartaFestiva()`.
 
 #### 4.2.1 Descarga de la postal en PDF
 - **Botón:** bajo la postal se muestra `"Descargar postal en PDF"` (`type="button"`). Solo aparece cuando hay una postal visible, ya sea recién generada o reabierta desde `"Cartas recientes"`. Mientras se genera el archivo queda deshabilitado con el texto `"Preparando PDF..."` y el resultado se anuncia en una región `aria-live="polite"` (`"PDF descargado"` o `"No se pudo crear el PDF. Inténtalo de nuevo."`).
 - **Generación en cliente:** `src/lib/postalPdf.ts` expone `construirPostalPdf(postal)` (devuelve los bytes del PDF) y `descargarPostalPdf(postal)` (los descarga con un `Blob`). Usa los datos ya en memoria; no hay llamada adicional al servidor ni a Firestore.
+- **Estampilla en el PDF:** la estampilla elegida se dibuja como vectores en la esquina superior derecha de la primera página (mismas formas que el SVG de la página, definidas en `src/lib/estampillas.ts`). Las postales antiguas sin `estampilla` usan `zhostovo`.
+- **La radio no forma parte del PDF:** la música y sus controles viven solo en la página.
 - **Contenido del PDF:** hoja `A5` horizontal con el marco de la postal (borde dorado y carmesí sobre fondo crema), cabecera `"Correo Aéreo • Veliki Ústiug"`, destinatario (`nombre`, `ciudad`, fecha/hora), `Espíritu X/10` y `personalidad`, la **carta original completa** del usuario (sección `"Tu carta"`), la respuesta completa de Ded Moroz (sección `"Respuesta de Ded Moroz"`) y la firma `"Ded Moroz, Veliki Ústiug"`. Si el contenido no cabe, continúa en páginas adicionales con el mismo marco y numeración `n/N`; no se recorta.
 - **Postales del historial:** `GET /api/cartas` no devuelve el texto de la carta (para no exponer públicamente cartas ajenas). Por eso el PDF de una postal reabierta desde `"Cartas recientes"` omite la sección `"Tu carta"`; el PDF de la postal recién generada en la sesión sí la incluye.
 - **Texto, no captura:** el PDF usa texto vectorial (seleccionable y accesible), no una imagen de la pantalla. Se usan las fuentes estándar del PDF (WinAnsi / Latin-1), por lo que los caracteres latinos con acento, `ñ` y comillas tipográficas se ven bien; los caracteres fuera de ese conjunto (por ejemplo cirílico o emojis) se sustituyen por `?`.
@@ -89,6 +93,7 @@ El proyecto está construido con Next.js (App Router) y preparado para ejecutars
   - Un panel HUD compacto en la esquina inferior derecha (`z-40`) muestra el contador regresivo (`Restantes: N`), un botón de reinicio (`"Volver a lanzar"` / `"Jugar de nuevo"`) disponible tras explotar al menos una burbuja o al completar todas (`0` restantes con mensaje festivo `"¡Todas explotadas!"`), y el control accesible `"Pausar animación"` / `"Activar animación"` (WCAG 2.2.2).
 
 ### 4.5 Radio navideña (`src/components/RadioNavidena.tsx`)
+- **Solo en la página:** la radio no se refleja en el PDF (ni sus controles ni su imagen).
 - **Ubicación:** control fijo en la esquina inferior izquierda (`z-40`), opuesto al HUD del mini-juego. Sin reproducción automática: la música solo suena tras una acción del usuario.
 - **Botón de audífonos:** botón circular con icono SVG de audífonos que **enciende o apaga** la música (`aria-pressed`, `aria-label` `"Escuchar música"` / `"Apagar música"`). Los cambios de estado se anuncian en una región `aria-live="polite"`.
 - **Lista de emisoras:** botón `"📻 <título de la emisora>"` que abre y cierra la lista (`aria-expanded`). La lista es un grupo de botones de radio (`<input type="radio">` en un `<fieldset>` con leyenda `"Radio navideña"`), navegable con teclado. Elegir una emisora la reproduce de inmediato y la deja en bucle (`loop`).
@@ -98,7 +103,8 @@ El proyecto está construido con Next.js (App Router) y preparado para ejecutars
   3. `"El Cascanueces"` (Piotr I. Chaikovski)
   4. `"И уносит меня"` (Чародеи)
   5. `"В лесу родилась ёлочка"`
-- **Archivos de audio:** se sirven desde `public/audio/` (nombres en `public/audio/README.md`) y **no se incluyen en el repositorio**: las grabaciones de Mariah Carey y de Чародеи tienen derechos de autor y deben agregarse solo si se cuenta con licencia. Si falta un archivo, la emisora muestra `"Pista no disponible. Prueba con otra emisora."` y las demás siguen funcionando. Se carga bajo demanda (`preload="none"`).
+- **Canciones con derechos de autor (Mariah Carey y Чародеи):** se reproducen con el **reproductor incrustado oficial de YouTube** (`youtube-nocookie.com`, campo `youtubeId` de `src/lib/radio.ts`). La plataforma aporta las licencias; la app no aloja ni copia el audio. El reproductor es visible mientras suena (no se oculta, por los términos de YouTube) y se desmonta al apagar la música. Si una emisora no tiene `youtubeId` ni `src`, muestra `"Pista no disponible. Prueba con otra emisora."`.
+- **Canciones de dominio público (`Shchedryk`, `El Cascanueces`, `В лесу родилась ёлочка`):** usan `<audio>` con archivos MP3 en `public/audio/` (nombres en `public/audio/README.md`), que **no se incluyen en el repositorio**. Si falta un archivo, la emisora muestra el mismo mensaje y las demás siguen funcionando. Se carga bajo demanda (`preload="none"`).
 
 ---
 
@@ -124,11 +130,13 @@ correspondencia-santa/
 │   │   └── page.tsx                     # Página principal dentro de ZhostovoFrame
 │   ├── components/
 │   │   ├── CorrespondenciaApp.tsx       # Interfaz interactiva cliente (formulario + buzón)
+│   │   ├── EstampillaSvg.tsx            # Dibujo SVG de la estampilla (Zhostovo, Gzhel, Jojloma, Gorodets)
 │   │   ├── PostalGarlandTrim.tsx        # Franja postal tricolor con guirnalda micro-LED
 │   │   ├── RadioNavidena.tsx            # Radio navideña: botón de audífonos y lista de emisoras
 │   │   ├── SnowfallBackdrop.tsx         # Nieve/regalos interactivos con explosión de burbuja y confeti
 │   │   └── ZhostovoFrame.tsx            # Marco lacado Zhostovo con flores SVG
 │   └── lib/
+│       ├── estampillas.ts               # Catálogo de estampillas (formas compartidas por SVG y PDF)
 │       ├── firestore.ts                 # Cliente singleton y consultas a Cloud Firestore
 │       ├── postalPdf.ts                 # Generación y descarga del PDF de la postal (cliente, sin dependencias)
 │       ├── radio.ts                     # Lista de emisoras de la radio navideña
@@ -211,7 +219,8 @@ gcloud run deploy correspondencia-santa \
 - **IA en Vertex AI sin API keys (`src/lib/santa.ts` y `src/app/api/carta/route.ts`):** `generarRespuesta({ nombre, ciudad, carta })` encapsula la llamada a `@google/genai` con `vertexai: true` y autenticación ADC / cuenta de servicio (leyendo `GOOGLE_CLOUD_PROJECT` / `GCLOUD_PROJECT`, `GOOGLE_CLOUD_LOCATION` y `GEMINI_MODEL`, con `gemini-4-hydrogen` por defecto), aplicando un `systemInstruction` cálido, ingenioso y festivo en el idioma de la carta (máximo 3 párrafos) y respaldo automático a las plantillas locales si la llamada falla.
 - **Persistencia en Cloud Firestore (`src/lib/firestore.ts`):** se inicializa `Firestore` de forma perezosa con singleton en `globalThis.__santaFirestore` para no fallar en tiempo de build; en `POST /api/carta` los errores de escritura se registran sin bloquear la entrega de la postal al usuario.
 - **PDF generado en el cliente con un escritor propio:** se evita un endpoint de servidor y un navegador headless en Cloud Run (más memoria, imagen más pesada y arranque en frío más lento). Los datos de la postal ya están en el navegador, así que no hay costo extra de servidor ni acceso adicional a Firestore. Se escribe el PDF directamente (fuentes estándar, texto vectorial) en lugar de añadir `jspdf` o `html2canvas`: no suma dependencias ni peso al bundle y el texto queda seleccionable. La contrapartida es la limitación de fuentes estándar (Latin-1).
-- **Radio con `<audio>` nativo y sin audio en el repositorio:** no hay dependencias ni servicios externos. Los MP3 se agregan por separado en `public/audio/` por temas de derechos de autor. Nunca se reproduce sola, por política de autoplay de los navegadores y por accesibilidad.
+- **Estampillas como datos, no como imágenes:** cada diseño es una lista de círculos y elipses (`src/lib/estampillas.ts`) que se renderiza como SVG en la página y como vectores en el PDF. Así hay una sola fuente de verdad, sin archivos de imagen ni dependencias. Son motivos estilizados e inspirados en cada artesanía, no reproducciones fieles. Añadir una estampilla es añadir una entrada a la lista.
+- **Radio híbrida (`<audio>` + YouTube incrustado) y sin audio en el repositorio:** sin dependencias de npm. Las canciones protegidas usan el embed oficial en lugar de alojar el audio. A cambio, hay un servicio externo (YouTube) y su reproductor se ve en pantalla; los MP3 de dominio público se agregan por separado en `public/audio/`. Nunca se reproduce sola, por política de autoplay de los navegadores y por accesibilidad.
 - **Tipografía del sistema sin fetch remoto en build:** se eligieron pilas tipográficas locales en `src/app/globals.css` para que `npm run build` y `docker build` funcionen sin acceso saliente a Google Fonts.
 - **Juego de burbujas sobre capas no bloqueantes:** el telón de caída (`z-20`) no intercepta eventos fuera de cada cajita/copo, adapta la cantidad total según el breakpoint (`10` en móvil, `18` en `sm+`) para que siempre se pueda llegar a `0`, y anima las explosiones únicamente con `transform` y `opacity` respetando `prefers-reduced-motion`.
 - **Contenedor `standalone` no-root:** el `Dockerfile` copia únicamente `.next/standalone`, `.next/static` y `public`, ejecutando `node server.js` bajo el usuario `nextjs` en `0.0.0.0:8080`.
@@ -221,7 +230,7 @@ gcloud run deploy correspondencia-santa \
 ## 9. Pendientes
 
 - **Pruebas automatizadas y verificación E2E en navegador:** añadir pruebas unitarias/integración para `validarCartaInput`, `evaluarCartaFestiva`, `generarRespuesta`, `/api/carta` y `/api/cartas`, además de pruebas de navegador (desktop y móvil) incluyendo el mini-juego de explosión de burbujas la descarga del PDF (nombre de archivo, contenido, carta original y mensajes largos con varias páginas) y la radio (encender/apagar, cambio de emisora y pista no disponible).
-- **Audio de la radio:** conseguir y licenciar los MP3 de las cinco emisoras. Para `Shchedryk`, `El Cascanueces` y `В лесу родилась ёлочка` las composiciones son de dominio público, pero cada grabación tiene su propia licencia. Confirmar además el título exacto de la canción de Чародеи.
+- **Audio de la radio:** conseguir MP3 con licencia libre para `Shchedryk`, `El Cascanueces` y `В лесу родилась ёлочка` (las composiciones son de dominio público, pero cada grabación tiene su propia licencia). Verificar el `youtubeId` de Mariah Carey y completar el de Чародеи, confirmando el título exacto de la canción. Revisar que los videos permitan incrustarse.
 - **Soporte de alfabetos no latinos en el PDF:** incrustar una fuente Unicode (por ejemplo, con cirílico) si se quieren cartas en ruso u otros alfabetos.
 - **Limpieza de recursos no referenciados:** verificar y retirar si ya no se utiliza el archivo `src/app/api/ded-moroz-na-troyke.jpg`.
 - **Rate limiting y moderación adicional:** incorporar límite de tasa por IP/sesión en `POST /api/carta` para proteger la cuota de Gemini y Firestore en producción.

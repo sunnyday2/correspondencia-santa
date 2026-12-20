@@ -1,3 +1,8 @@
+import {
+  ESTAMPILLA_ALTO,
+  ESTAMPILLA_ANCHO,
+  obtenerEstampilla,
+} from "@/lib/estampillas";
 import type { CartaReciente } from "@/lib/santa";
 
 /**
@@ -13,6 +18,8 @@ const PAGE_W = 595;
 const PAGE_H = 420;
 const MARGEN = 40;
 const ANCHO_TEXTO = PAGE_W - MARGEN * 2;
+const ESCALA_ESTAMPILLA = 0.8;
+const ANCHO_ESTAMPILLA = ESTAMPILLA_ANCHO * ESCALA_ESTAMPILLA;
 
 const CARMESI: Rgb = [0.545, 0.102, 0.102];
 const ORO: Rgb = [0.949, 0.757, 0.306];
@@ -140,6 +147,57 @@ class Pagina {
   }
 }
 
+function hexARgb(hex: string): Rgb {
+  const v = hex.replace("#", "");
+  return [0, 2, 4].map((i) => parseInt(v.slice(i, i + 2), 16) / 255) as Rgb;
+}
+
+const KAPPA = 0.5522847498;
+
+/** Elipse rellena (con rotación en grados, sentido horario como en SVG) mediante curvas Bézier. */
+function elipseRellena(p: Pagina, cx: number, cy: number, rx: number, ry: number, rotSvg: number, color: Rgb) {
+  const a = (-rotSvg * Math.PI) / 180;
+  const cos = Math.cos(a);
+  const sin = Math.sin(a);
+  const kx = rx * KAPPA;
+  const ky = ry * KAPPA;
+  p.contenido.push(
+    [
+      "q",
+      `${rgb(color)} rg`,
+      `${num(cos)} ${num(sin)} ${num(-sin)} ${num(cos)} ${num(cx)} ${num(cy)} cm`,
+      `${num(rx)} 0 m`,
+      `${num(rx)} ${num(ky)} ${num(kx)} ${num(ry)} 0 ${num(ry)} c`,
+      `${num(-kx)} ${num(ry)} ${num(-rx)} ${num(ky)} ${num(-rx)} 0 c`,
+      `${num(-rx)} ${num(-ky)} ${num(-kx)} ${num(-ry)} 0 ${num(-ry)} c`,
+      `${num(kx)} ${num(-ry)} ${num(rx)} ${num(-ky)} ${num(rx)} 0 c`,
+      "f",
+      "Q",
+    ].join("\n"),
+  );
+}
+
+/** Dibuja la estampilla elegida con su esquina superior izquierda en (x, yArriba). */
+function dibujarEstampilla(p: Pagina, id: string | undefined, x: number, yArriba: number, escala: number) {
+  const est = obtenerEstampilla(id);
+  const w = ESTAMPILLA_ANCHO * escala;
+  const h = ESTAMPILLA_ALTO * escala;
+  const y0 = yArriba - h;
+  p.rectRelleno(x, y0, w, h, hexARgb(est.fondo));
+  p.rectBorde(x + 2 * escala, y0 + 2 * escala, w - 4 * escala, h - 4 * escala, hexARgb(est.borde), 1);
+  for (const f of est.formas) {
+    const cx = x + f.cx * escala;
+    const cy = y0 + h - f.cy * escala;
+    const color = hexARgb(f.color);
+    if (f.t === "circulo") {
+      elipseRellena(p, cx, cy, f.r * escala, f.r * escala, 0, color);
+    } else {
+      elipseRellena(p, cx, cy, f.rx * escala, f.ry * escala, f.rot, color);
+    }
+  }
+  p.rectBorde(x, y0, w, h, CARMESI, 0.8);
+}
+
 function dibujarMarco(p: Pagina) {
   p.rectRelleno(0, 0, PAGE_W, PAGE_H, CREMA);
   p.rectBorde(12, 12, PAGE_W - 24, PAGE_H - 24, ORO, 4);
@@ -198,7 +256,15 @@ export function construirPostalPdf(postal: CartaReciente): Uint8Array {
       10,
       CARMESI,
     );
-    pagina.linea(MARGEN, PAGE_H - 56, PAGE_W - MARGEN, PAGE_H - 56, CARMESI, 0.8, true);
+    pagina.linea(
+      MARGEN,
+      PAGE_H - 56,
+      PAGE_W - MARGEN - (continuacion ? 0 : ANCHO_ESTAMPILLA + 12),
+      PAGE_H - 56,
+      CARMESI,
+      0.8,
+      true,
+    );
     y = PAGE_H - 78;
     if (continuacion) {
       pagina.texto(MARGEN, y, aWinAnsi(`Para: ${postal.nombre} (continuación)`), "F2", 11, TINTA);
@@ -210,9 +276,9 @@ export function construirPostalPdf(postal: CartaReciente): Uint8Array {
     if (y - alto < 52) nuevaPagina(true);
   };
 
-  const bloque = (texto: string, fuente: Fuente, size: number, color: Rgb) => {
+  const bloque = (texto: string, fuente: Fuente, size: number, color: Rgb, reducir = 0) => {
     const interlineado = size * 1.4;
-    for (const linea of envolverTexto(aWinAnsi(texto), fuente, size, ANCHO_TEXTO - 4)) {
+    for (const linea of envolverTexto(aWinAnsi(texto), fuente, size, ANCHO_TEXTO - 4 - reducir)) {
       reservar(interlineado);
       if (linea) pagina.texto(MARGEN, y, linea, fuente, size, color);
       y -= interlineado;
@@ -220,15 +286,25 @@ export function construirPostalPdf(postal: CartaReciente): Uint8Array {
   };
 
   nuevaPagina(false);
+  // La estampilla ocupa la esquina superior derecha de la primera página.
+  dibujarEstampilla(
+    pagina,
+    postal.estampilla,
+    PAGE_W - MARGEN - ANCHO_ESTAMPILLA,
+    PAGE_H - 34,
+    ESCALA_ESTAMPILLA,
+  );
+  const ladoEstampilla = ANCHO_ESTAMPILLA + 12;
 
-  bloque(`Para: ${postal.nombre}`, "F2", 16, TINTA);
+  bloque(`Para: ${postal.nombre}`, "F2", 16, TINTA, ladoEstampilla);
   const fecha = formatearFecha(postal.createdAt);
-  bloque(`Destino: ${postal.ciudad}${fecha ? ` • ${fecha}` : ""}`, "F1", 10, TINTA);
+  bloque(`Destino: ${postal.ciudad}${fecha ? ` • ${fecha}` : ""}`, "F1", 10, TINTA, ladoEstampilla);
   bloque(
     `Espíritu ${postal.nivel_espiritu_navideno}/10 • ${postal.personalidad}`,
     "F2",
     10,
     VERDE,
+    ladoEstampilla,
   );
   y -= 8;
 
