@@ -1,5 +1,6 @@
 import { GoogleGenAI } from "@google/genai";
 import { NextResponse } from "next/server";
+import { esEstampillaId, ESTAMPILLA_POR_DEFECTO } from "@/lib/estampillas";
 import { guardarCartaFirestore } from "@/lib/firestore";
 import {
   evaluarCartaFestiva,
@@ -49,6 +50,10 @@ export async function POST(req: Request) {
         ? record.ciudad.trim()
         : "algún lugar del mundo";
     const cartaLimpia = typeof record.carta === "string" ? record.carta.trim() : "";
+
+    const estampilla = esEstampillaId(record.estampilla)
+      ? record.estampilla
+      : ESTAMPILLA_POR_DEFECTO;
 
     if (!cartaLimpia) {
       return NextResponse.json(
@@ -104,6 +109,7 @@ export async function POST(req: Request) {
         respuesta,
         nivel_espiritu_navideno,
         personalidad,
+        estampilla,
       });
       cartaId = guardado.id;
     } catch (firestoreError) {
@@ -121,6 +127,7 @@ export async function POST(req: Request) {
         createdAt,
         nivel_espiritu_navideno,
         personalidad,
+        estampilla,
       },
     });
   } catch (error) {

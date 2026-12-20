@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { EstampillaSvg } from "@/components/EstampillaSvg";
 import { PostalGarlandTrim } from "@/components/PostalGarlandTrim";
+import { ESTAMPILLA_POR_DEFECTO, ESTAMPILLAS, type EstampillaId } from "@/lib/estampillas";
 import { descargarPostalPdf } from "@/lib/postalPdf";
 import { MAX_CARTA_LENGTH, type CartaInput, type CartaReciente } from "@/lib/santa";
 
@@ -100,6 +102,7 @@ export function CorrespondenciaApp() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [activeTab, setActiveTab] = useState<ActiveTab>("postal");
   const [postalActual, setPostalActual] = useState<CartaReciente | null>(null);
+  const [estampilla, setEstampilla] = useState<EstampillaId>(ESTAMPILLA_POR_DEFECTO);
   const [isGenerandoPdf, setIsGenerandoPdf] = useState(false);
 
   const [cartasRecientes, setCartasRecientes] = useState<CartaReciente[]>([]);
@@ -267,6 +270,7 @@ export function CorrespondenciaApp() {
           nombre: nombre.trim(),
           ciudad: ciudad.trim(),
           carta: carta.trim(),
+          estampilla,
         }),
       });
 
@@ -299,6 +303,7 @@ export function CorrespondenciaApp() {
         createdAt: new Date().toISOString(),
         nivel_espiritu_navideno: 7,
         personalidad: "Espíritu de Veliki Ústiug",
+        estampilla,
       };
       setPostalActual(nuevaCarta);
       setCartasRecientes((prev) =>
@@ -589,6 +594,36 @@ export function CorrespondenciaApp() {
                 )}
               </div>
 
+              <fieldset>
+                <legend className="block text-sm font-semibold text-[#0B0B0D] mb-2">
+                  Estampilla de tu carta
+                </legend>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  {ESTAMPILLAS.map((opcion) => (
+                    <label
+                      key={opcion.id}
+                      className="relative flex min-h-24 cursor-pointer flex-col items-center gap-1.5 rounded-xl border border-[#c4bcb0] bg-white p-2 text-center transition-colors hover:border-[#1B365D] has-[:checked]:border-[#8B1A1A] has-[:checked]:bg-[#fef7f0] has-[:checked]:ring-2 has-[:checked]:ring-[#8B1A1A]/40 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[#1B365D]"
+                    >
+                      <input
+                        type="radio"
+                        name="estampilla"
+                        value={opcion.id}
+                        checked={estampilla === opcion.id}
+                        onChange={() => setEstampilla(opcion.id)}
+                        className="sr-only"
+                      />
+                      <EstampillaSvg id={opcion.id} className="h-14 w-12 shadow-xs" />
+                      <span className="text-xs font-semibold text-[#0B0B0D] leading-tight">
+                        {opcion.nombre}
+                      </span>
+                      <span className="text-[10px] leading-tight text-[#3e4451]">
+                        {opcion.descripcion}
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+
               {submitError && (
                 <div
                   role="alert"
@@ -862,15 +897,7 @@ export function CorrespondenciaApp() {
 
                             {/* Sello postal perforado */}
                             <div className="mini-stamp-perforated shadow-xs rotate-2">
-                              <div className="w-14 h-16 bg-[#faf7f0] border border-[#8B1A1A]/40 px-1 py-1.5 flex flex-col items-center justify-between text-center">
-                                <span className="text-[7px] font-bold uppercase tracking-wider text-[#8B1A1A]">
-                                  V. Ústiug
-                                </span>
-                                <span className="text-xl leading-none">❄️</span>
-                                <span className="text-[7px] font-bold tracking-wider text-[#163828]">
-                                  ★ TROIKA
-                                </span>
-                              </div>
+                              <EstampillaSvg id={postalActual.estampilla} className="block w-14 h-16" />
                             </div>
                           </div>
                         </div>

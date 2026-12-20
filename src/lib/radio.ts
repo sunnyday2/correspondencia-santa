@@ -3,20 +3,27 @@ export interface Emisora {
   titulo: string;
   artista: string;
   /** Ruta pública del archivo de audio (se sirve desde `public/audio/`). */
-  src: string;
+  src?: string;
+  /**
+   * Id de un video oficial de YouTube que se reproduce con el reproductor incrustado.
+   * Se usa para canciones con derechos de autor: la plataforma aporta las licencias.
+   */
+  youtubeId?: string;
 }
 
 /**
- * Lista de la radio navideña. Los archivos de audio no se incluyen en el repositorio:
- * cada uno debe colocarse en `public/audio/` con el nombre indicado en `src`
- * (ver `public/audio/README.md`).
+ * Lista de la radio navideña. Las canciones con derechos de autor usan `youtubeId`
+ * (reproductor incrustado oficial). Las de dominio público usan `src`: el archivo no se
+ * incluye en el repositorio y debe colocarse en `public/audio/` (ver `public/audio/README.md`).
+ * Una emisora sin `src` ni `youtubeId` se muestra como "Pista no disponible".
  */
 export const EMISORAS: readonly Emisora[] = [
   {
     id: "all-i-want",
     titulo: "All I Want for Christmas Is You",
     artista: "Mariah Carey",
-    src: "/audio/all-i-want-for-christmas-is-you.mp3",
+    // Video oficial. Verifica que el id siga vigente antes de publicar.
+    youtubeId: "yXQViqx6GMY",
   },
   {
     id: "shchedryk",
@@ -32,13 +39,14 @@ export const EMISORAS: readonly Emisora[] = [
   },
   {
     id: "charodei",
-    titulo: "И уносит меня (Чародеи)",
-    artista: "Чародеи",
-    src: "/audio/charodei-i-unosit-menya.mp3",
+    titulo: "I unosit menya (Charodei)",
+    artista: "Charodei",
+    // Pendiente: pegar aquí el id del video oficial (la parte después de `v=` en la URL de YouTube).
+    youtubeId: undefined,
   },
   {
     id: "elochka",
-    titulo: "В лесу родилась ёлочка",
+    titulo: "V lesu rodilas yolochka",
     artista: "Canción tradicional",
     src: "/audio/v-lesu-rodilas-yolochka.mp3",
   },
